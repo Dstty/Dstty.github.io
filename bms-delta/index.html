@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ed">
+  <title>BMS ↔ +1ΔBMS 序数转换器</title>
+  <meta name="description" content="在 Bashicu 矩阵系统（BMS）与 +1ΔBMS 之间双向转换，保留同一个序数。支持括号写法与空格简写，完全离线计算。">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f3ed; --white: #fffefa; --ink: #172b26; --muted: #4f635b;
+      --line: #d6ddd3; --soft: #e9eee6; --accent: #19563f; --wash: #dff2e5;
+      --error: #8c2c26; --error-bg: #fcf0ed;
+      --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.6; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible + span { outline: 3px solid #43836e; outline-offset: 3px; }
+    code, .math { font-family: var(--mono); }
+    .shell { max-width: 1060px; padding: 0 24px; margin-inline: auto; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; gap: 10px; align-items: center; font-size: .89rem; font-weight: 750; }
+    .brand svg { flex: none; width: 29px; height: 29px; border-radius: 8px; color: white; background: var(--accent); }
+    .local { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+    .local::before { display: inline-block; content: ""; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #4a8668; }
+    .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px; padding: 40px 0 32px; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 .75rem/1.5 var(--mono); letter-spacing: .16em; }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.75rem); font-weight: 770; line-height: 1.15; letter-spacing: -.045em; }
+    .lead { margin: 12px 0 0; color: var(--muted); font-size: .97rem; }
+    .figure { width: clamp(140px, 24vw, 220px); height: auto; }
+    .cutoff { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 11px 20px; align-items: baseline; margin: 0 0 22px; padding: 15px 19px; border: 1px solid var(--line); border-radius: 13px; background: var(--soft); }
+    .cutoff h2 { margin: 0; color: var(--accent); font-size: .85rem; white-space: nowrap; }
+    .cutoff p { margin: 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+    .cutoff .math { color: var(--ink); font-weight: 700; white-space: nowrap; }
+    .cutoff code { color: var(--ink); }
+    .cutoff .scopes { grid-column: 1 / -1; display: grid; gap: 3px; margin-top: 3px; }
+    .cutoff .scopes code { font-size: .8rem; overflow-wrap: anywhere; display: inline-block; }
+    .workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 17px; background: var(--white); box-shadow: 0 9px 28px #1733280c; }
+    .panel { min-width: 0; padding: 23px 24px; }
+    .panel + .panel { border-left: 1px solid var(--line); }
+    .panel-title { display: flex; align-items: center; gap: 10px; margin: 0 0 15px; font-size: 1.08rem; line-height: 1.4; }
+    .index { display: inline-grid; width: 32px; height: 25px; border-radius: 5px; place-items: center; background: var(--wash); color: var(--accent); font: 700 .73rem var(--mono); }
+    fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+    legend, .field-label { padding: 0; margin: 0 0 5px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+    .segmented label { position: relative; min-width: 0; cursor: pointer; }
+    .segmented span { display: grid; place-items: center; padding: 7px 2px; min-height: 36px; border-radius: 6px; text-align: center; font: 650 clamp(.72rem, 2.3vw, .85rem)/1.2 var(--mono); }
+    .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .segmented input:checked + span { color: white; background: var(--accent); }
+    .field-label { display: block; }
+    textarea { display: block; width: 100%; min-height: 108px; padding: 12px; resize: vertical; border: 1px solid #bfcac1; border-radius: 9px; color: var(--ink); background: #fcfdf9; font: .95rem/1.7 var(--mono); }
+    textarea[aria-invalid="true"] { border-color: var(--error); }
+    .hint { margin: 7px 0 0; color: var(--muted); font-size: .78rem; }
+    .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+    .examples-label { color: var(--muted); font-size: .76rem; margin-right: 2px; }
+    .chip, .secondary, .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 7px; padding: 6px 10px; border: 1px solid var(--line); color: var(--ink); background: var(--white); font-size: .8rem; font-weight: 650; }
+    .chip { min-height: 34px; padding: 4px 8px; background: #f5f7f1; }
+    .chip:hover, .secondary:not(:disabled):hover { background: var(--wash); border-color: #abc7b7; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+    .primary { min-width: 112px; color: white; background: var(--accent); border-color: var(--accent); padding: 8px 16px; }
+    .primary:not(:disabled):hover { background: #123e2f; }
+    .primary:disabled { opacity: .68; }
+    .shortcut { color: var(--muted); font: .7rem var(--mono); }
+    .result-head { display: flex; justify-content: space-between; align-items: start; gap: 9px; }
+    .target { flex: none; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--accent); font: 700 .73rem/1.4 var(--mono); }
+    .result-block + .result-block { margin-top: 16px; }
+    .output-label { margin: 0 0 5px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .output { min-height: 70px; margin: 0; padding: 12px; border-radius: 9px; border: 1px solid var(--line); background: #f5f7f1; overflow-wrap: anywhere; white-space: pre-wrap; font: .94rem/1.7 var(--mono); }
+    .output[data-empty] { color: var(--muted); font: .86rem/1.7 system-ui, sans-serif; }
+    .status, .error { margin: 14px 0 0; font-size: .82rem; overflow-wrap: anywhere; }
+    .status { color: var(--muted); }
+    .error { padding: 8px 11px; color: var(--error); border: 1px solid #efd0c9; border-radius: 7px; background: var(--error-bg); }
+    .waiting::before { display: inline-block; content: ""; margin-right: 7px; width: 12px; height: 12px; border: 2px solid #c5d8cb; border-right-color: var(--accent); border-radius: 50%; vertical-align: -.10em; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 24px; margin: 17px 0 32px; color: var(--muted); font-size: .76rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 680px) {
+      .shell { padding-inline: 14px; }
+      .masthead { padding-block: 14px; }
+      .hero { grid-template-columns: 1fr; padding-block: 27px 21px; }
+      .figure, .shortcut { display: none; }
+      .cutoff { grid-template-columns: 1fr; gap: 3px; margin-bottom: 14px; padding: 11px 13px; }
+      .workspace { grid-template-columns: 1fr; }
+      .panel { padding: 17px 14px; }
+      .panel + .panel { border-left: 0; border-top: 1px solid var(--line); }
+      .primary, .secondary, .chip, .segmented span { min-height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .waiting::before { animation: none; } }
+    @media (forced-colors: active) { .segmented input:checked + span { border: 2px solid ButtonText; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 29 29" fill="none"><path d="M9 7H6v15h3M20 7h3v15h-3" stroke="currentColor" stroke-width="1.5"/><path d="M11 11h2m3 0h2m-7 6h2m3 0h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        序数转换器
+      </div>
+      <div class="local">本地计算 · 无需联网</div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="title">
+        <div>
+          <p class="eyebrow" lang="en">ORDINAL TRANSLATOR</p>
+          <h1 id="title">BMS ↔ +1ΔBMS</h1>
+          <p class="lead">在两种矩阵记号之间转换，保留同一个序数。</p>
+        </div>
+        <svg class="figure" aria-hidden="true" viewBox="0 0 226 100" fill="none">
+          <rect x="1" y="1" width="224" height="98" rx="16" fill="#e9eee6" stroke="#d6ddd3"/>
+          <path d="M35 25h-8v50h8m45-50h8v50h-8m66-50h-8v50h8m45-50h8v50h-8M101 46h22l-5-5m7 13h-22l5 5" stroke="#35745b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#19563f" font-family="monospace" font-size="14" text-anchor="middle"><text x="43" y="43">0</text><text x="57" y="43">1</text><text x="71" y="43">2</text><text x="43" y="64">0</text><text x="57" y="64">1</text><text x="71" y="64">0</text><text x="154" y="43">0</text><text x="168" y="43">1</text><text x="182" y="43">2</text><text x="154" y="64">0</text><text x="168" y="64">1</text><text x="182" y="64">1</text></g>
+        </svg>
+      </section>
+      <aside class="cutoff" aria-labelledby="scope-title">
+        <h2 id="scope-title">当前支持范围</h2>
+        <p>只转换严格低于各自上界的标准式；两条上界本身不包含在内。</p>
+        <div class="scopes">
+          <p><strong>BM4：</strong><code>(0)(1,1)(2,1)(3,1)(3)(4,1)(5,1)(6)(7,1)(8,1)(9)(8)(9,1)(10,1)(11)(9)(7)(4)</code></p>
+          <p><strong>+1ΔBMS：</strong><code>(0)(1,1,1)(1,1)(2,2)(2,1)(3,1)(3,1)</code></p>
+        </div>
+      </aside>
+      <div class="workspace">
+        <form id="convert-form" class="panel" aria-labelledby="source-heading" novalidate>
+          <h2 class="panel-title" id="source-heading"><span class="index" aria-hidden="true">01</span> 输入矩阵</h2>
+          <fieldset>
+            <legend>转换方向</legend>
+            <div class="segmented">
+              <label><input type="radio" name="source" value="bms" checked><span>BMS → +1ΔBMS</span></label>
+              <label><input type="radio" name="source" value="delta"><span>+1ΔBMS → BMS</span></label>
+            </div>
+          </fieldset>
+          <label for="matrix" class="field-label">源矩阵</label>
+          <textarea id="matrix" name="matrix" rows="3" autocapitalize="off" spellcheck="false" aria-describedby="syntax-hint" placeholder="例如：(0)(1,1)(1) 或 0 11 1">(0)(1,1)(1)</textarea>
+          <p id="syntax-hint" class="hint">括号式 <code>(0)(1,1)(1)</code> 或简写 <code>0 11 1</code>。简写用空白分列，每个数字是一项；两位数及以上的项请用括号式。空矩阵写 <code>∅</code> 或 <code>[]</code>。</p>
+          <div class="examples" aria-label="示例">
+            <span class="examples-label">试试示例</span>
+            <button type="button" class="chip" data-source="bms" data-term="(0)(1,1)(1)">BMS · 基础</button>
+            <button type="button" class="chip" data-source="delta" data-term="0 111">Δ · ε₀</button>
+            <button type="button" class="chip" data-source="delta" data-term="0 111 11 22 21 31 3 411">Δ · 新增区间</button>
+          </div>
+          <div class="actions">
+            <button type="submit" id="convert" class="primary">开始转换</button>
+            <button type="button" id="cancel" class="secondary" hidden>取消计算</button>
+            <span class="shortcut" aria-hidden="true">Ctrl / ⌘ + Enter</span>
+          </div>
+          <p class="error" id="error" role="alert" hidden></p>
+        </form>
+        <section class="panel" aria-labelledby="result-heading">
+          <div class="result-head">
+            <h2 class="panel-title" id="result-heading"><span class="index" aria-hidden="true">02</span> 转换结果</h2>
+            <span class="target" id="target">+1ΔBMS</span>
+          </div>
+          <div id="result-values" aria-busy="false">
+            <div class="result-block">
+              <h3 class="output-label">目标矩阵</h3>
+              <pre class="output" id="output-matrix" data-empty>转换后的矩阵显示在这里。</pre>
+            </div>
+            <div class="result-block">
+              <h3 class="output-label">共同序数或 BM4 坐标</h3>
+              <pre class="output" id="output-ordinal" data-empty>转换后显示两边所表示的同一个序数。</pre>
+            </div>
+          </div>
+          <div class="actions" id="result-actions">
+            <button type="button" class="secondary" id="copy-matrix" disabled>复制矩阵</button>
+            <button type="button" class="secondary" id="copy-ordinal" disabled>复制序数／坐标</button>
+            <button type="button" class="secondary" id="reverse" disabled>用结果反向转换</button>
+          </div>
+          <p class="status" id="status" role="status" aria-atomic="true"></p>
+        </section>
+      </div>
+    </main>
+    <footer><span>括号式按列读取，列尾的零可以省略。</span><span>较大的项可能需要更久；计算时可以取消。</span></footer>
+    <noscript><p class="error">需要启用 JavaScript 才能在浏览器中转换矩阵。</p></noscript>
+  </div>
+
+  <script type="text/plain" id="bms-engine">
+/* Offline port of the rank and literal decoders in bms_delta_translate.py. */
+const BMSDelta = (() => {
+  'use strict';
+  const Z = [], O = [Z], W = [O];
+  const veblen = (family, level, index) => ({family, level, index});
+  const block = tail => ({tail});
+  const E0 = veblen(Z, O, Z);
+  const [PLAIN, MARK, EPS, SENTINEL] = [0, 1, 2, 3];
+  const BOUND = {
+    bms: [[0],[1,1],[2,1],[3,1],[3]],
+    delta: [[0],[1,1,1],[1,1],[2,2],[2,1],[3,1],[3]],
+  };
+  const TOP = {
+    bms: [...BOUND.bms,[1,1],[2],[3]],
+    delta: [...BOUND.delta,[1,1],[2],[3]],
+  };
+  const OUTER = {
+    bms: [...BOUND.bms, ...BOUND.bms.map(([d, ...marks]) => [d + 1, ...marks]), [2]],
+    delta: [...BOUND.delta,[1,1]],
+  };
+  const transfiniteBound = {
+    bms: [[0],[1,1],[2,1],[3,1],[3],[4,1],[5,1],[6],[7,1],[8,1],[9],[8],[9,1],[10,1],[11],[9],[7],[4]],
+    delta: [[0],[1,1,1],[1,1],[2,2],[2,1],[3,1],[3,1]],
+  };
+  const other = system => system === 'bms' ? 'delta' : 'bms';
+  const zero = x => Array.isArray(x) && x.length === 0;
+  const finite = x => !x.length || zero(x[0]);
+  const atom = x => !Array.isArray(x) && 'level' in x;
+  const matrixBlock = x => !Array.isArray(x) && 'tail' in x;
+
+  // Rank objects form DAGs: the Δ delay reuses subexpressions. Memoize
+  // compared pairs locally, and use frames so deep ranks do not use the JS stack.
+  function cmp(a, b) {
+    if (a === b) return 0;
+    const memo = new Map(), frames = [{a, b, phase: 0}];
+    let result;
+    function finish(value, cache = true) {
+      const {a, b} = frames.pop();
+      if (cache) {
+        let row = memo.get(a);
+        if (!row) memo.set(a, row = new Map());
+        row.set(b, value);
+      }
+      result = value;
+    }
+    function descend(a, b) { frames.push({a, b, phase: 0}); }
+    while (frames.length) {
+      const f = frames.at(-1), {a, b} = f;
+      if (f.phase === 1) { finish(result); continue; }
+      if (f.phase === 2) {
+        if (result) {
+          f.order = result;
+          f.phase = 3;
+          descend(result < 0 ? a.level : b.level, result < 0 ? b : a);
+        } else { f.phase = 4; descend(a.level, b.level); }
+        continue;
+      }
+      if (f.phase === 3) {
+        const low = f.order < 0 ? a : b;
+        if (result >= 0) finish(result === 0 && !low.index.length ? 0 : -f.order);
+        else {
+          f.phase = 1;
+          if (f.order < 0) descend(a.index, b);
+          else descend(a, b.index);
+        }
+        continue;
+      }
+      if (f.phase === 4) {
+        f.phase = 1;
+        descend(result <= 0 ? a.index : a, result >= 0 ? b.index : b);
+        continue;
+      }
+      if (f.phase === 5) {
+        if (result || f.i === f.size) finish(result || Math.sign(f.left.length - f.right.length));
+        else { const i = f.i++; descend(f.left[i], f.right[i]); }
+        continue;
+      }
+      if (a === b) { finish(0, false); continue; }
+      const known = memo.get(a)?.get(b);
+      if (known !== undefined) { finish(known, false); continue; }
+      const ab = matrixBlock(a), bb = matrixBlock(b), aa = atom(a), ba = atom(b);
+      if (ab && bb) { f.phase = 1; descend(a.tail, b.tail); }
+      else if ((ab && ba) || (bb && aa)) finish(ab ? 1 : -1);
+      else if (aa && ba) { f.phase = 2; descend(a.family, b.family); }
+      else {
+        f.left = aa || ab ? [a] : a;
+        f.right = ba || bb ? [b] : b;
+        f.size = Math.min(f.left.length, f.right.length);
+        if (!f.size) finish(Math.sign(f.left.length - f.right.length));
+        else { f.i = 1; f.phase = 5; descend(f.left[0], f.right[0]); }
+      }
+    }
+    return result;
+  }
+
+  function add(a, exponent) {
+    while (a.length && cmp(a.at(-1), exponent) < 0) a.pop();
+    a.push(exponent);
+  }
+
+  function nextIndex(a, level, family) {
+    let best = Z;
+    const pending = [a], seen = new Set();
+    while (pending.length) {
+      a = pending.pop();
+      if (zero(a) || seen.has(a)) continue;
+      seen.add(a);
+      if (!atom(a)) { pending.push(a[0]); continue; }
+      const families = cmp(a.family, family);
+      if (families < 0) { pending.push(a.level, a.index); continue; }
+      let candidate;
+      if (families > 0) {
+        const order = cmp(a, level);
+        candidate = order > 0 ? [a, Z] : order === 0 ? O : Z;
+      } else {
+        const order = cmp(a.level, level);
+        if (order < 0) { pending.push(a.index); continue; }
+        candidate = order === 0 ? [...a.index, Z] : [a, Z];
+      }
+      if (cmp(candidate, best) > 0) best = candidate;
+    }
+    return best;
+  }
+
+  function iterate(a, s, b, family) {
+    let level = s;
+    if (!family.length) {
+      level = [Z];
+      for (const exponent of s) add(level, exponent);
+    }
+    const j = nextIndex(a, level, family).slice();
+    if (b.length) add(j, b);
+    if (!j.length && level.length === 1 && atom(level[0]) && cmp(level[0].family, family) > 0) {
+      return [level[0]];
+    }
+    return [veblen(family, level, j)];
+  }
+
+  function marked(a, s, b, system, family = Z) {
+    if (system === 'bms' || (!s.length && family.length && !zero(family.at(-1)))) {
+      return iterate(a, s, b, family);
+    }
+    let base = s.length;
+    while (base && zero(s[base - 1])) base--;
+    if (base === s.length && s.length) return iterate(a, s, b, family);
+    if (b.length) return iterate(a, s, finite(b) ? b.slice(0, -1) : b, family);
+    let value;
+    if (base) value = iterate(a, s.slice(0, base), Z, family);
+    else if (!family.length) value = [[...a, Z]];
+    else {
+      let cut = family.length;
+      while (cut && zero(family[cut - 1])) cut--;
+      value = cut ? iterate(a, Z, Z, family.slice(0, cut)) : special(a);
+      for (let r = Math.max(1, cut); r < family.length; r++) {
+        const prev = family.slice(0, r), c = iterate(a, Z, [[...value, Z]], prev);
+        value = iterate(a, [[[...c, Z]]], Z, prev);
+      }
+    }
+    for (let i = base; i < s.length; i++) value = iterate(a, s.slice(0, i), [[...value, Z]], family);
+    return value;
+  }
+
+  function special(a) {
+    const c = marked(a, [...W, Z], Z, 'delta'), s = [O];
+    add(s, [[...c, Z]]);
+    return marked(a, s, Z, 'delta');
+  }
+
+  function checkSystem(system) {
+    if (system !== 'bms' && system !== 'delta') throw Error('未知的记号系统。');
+  }
+
+  function forest(columns, system) {
+    checkSystem(system);
+    const f = [], path = [], children = [], parents = [];
+    const err = (i, message) => { throw Error(`第 ${i + 1} 列：${message}`); };
+    for (let i = 0; i < columns.length; i++) {
+      const col = columns[i], [d, b = 0, c = 0, ...rest] = col;
+      if (!col.length || col.some(n => !Number.isSafeInteger(n) || n < 0)) err(i, '需要非负整数。');
+      if (d > path.length) err(i, '第一行深度不合法。');
+      if (rest.some(Boolean) || !(system === 'bms' ? c === 0 && b <= 1 : c === 0 && b <= 2 || c === 1 && b === 1)) {
+        err(i, '超出当前版本支持的矩阵形状。');
+      }
+      const mark = c ? EPS : b === 2 ? SENTINEL : b ? MARK : PLAIN, parent = d ? path[d - 1] : -1;
+      if (parent >= 0) children[parent].push(i);
+      else if (mark) err(i, '根列不能带标记。');
+      path.length = d;
+      path.push(i);
+      f.push([d, mark]);
+      children.push([]);
+      parents.push(parent);
+    }
+    for (let i = 0; i < f.length; i++) {
+      const mark = f[i][1], parent = parents[i], pm = parent < 0 ? -1 : f[parent][1], kids = children[i];
+      if (mark === EPS) {
+        if (kids.length || pm !== PLAIN || children[parent][0] !== i) err(i, 'ε₀ 标记必须是普通节点的第一个子叶。');
+      } else if (mark === SENTINEL) {
+        const gp = parent < 0 ? -1 : parents[parent];
+        if (kids.length || pm !== MARK || gp < 0 || f[gp][1] !== PLAIN || children[parent][0] !== i) {
+          err(i, '第二行的 2 不在支持的位置。');
+        }
+      } else if (mark === MARK) {
+        if (pm === MARK) {
+          if (kids.every(k => f[k][1] === PLAIN)) continue;
+          if (!kids.length || f[kids[0]][1] !== MARK || children[kids[0]].length || !kids.slice(1).every(k => f[k][1] === PLAIN)) {
+            err(i, '超出当前版本支持的内层标记结构。');
+          }
+        } else if (pm === PLAIN) {
+          const sentinel = kids.length && f[kids[0]][1] === SENTINEL;
+          let phase = 0;
+          for (let j = Number(Boolean(sentinel)); j < kids.length; j++) {
+            const k = kids[j], childMark = f[k][1];
+            if (childMark === PLAIN) phase = 2;
+            else if (childMark !== MARK || phase === 2) err(i, '普通尾部之后不能再出现标记。');
+            else if (children[k].length && f[children[k][0]][1] === MARK) {
+              if (phase || (system === 'delta' && !sentinel)) err(i, '特征标记前缀的位置不合法。');
+            } else phase = 1;
+          }
+        } else err(i, '标记的父节点不合法。');
+      }
+    }
+    return f;
+  }
+
+  function rank(f, system) {
+    const frame = (mark, paired = false) => ({mark, children: [], inner: [], family: [], paired, sentinel: false});
+    const stack = [frame(PLAIN)];
+    function close() {
+      const {mark, children, inner, family, paired, sentinel} = stack.pop(), parent = stack.at(-1);
+      if (mark === PLAIN) add(parent.children, children);
+      else if (parent.mark === MARK) add(paired ? parent.family : parent.inner, children);
+      else {
+        let s = inner;
+        if (!family.length && system === 'delta' && sentinel) {
+          s = [O];
+          for (const exponent of inner) add(s, exponent);
+        }
+        parent.children = marked(parent.children, s, children, system, family);
+      }
+    }
+    for (let i = 0; i < f.length; i++) {
+      const [depth, mark] = f[i];
+      while (stack.length > depth + 1) close();
+      const parent = stack.at(-1);
+      if (mark === MARK && parent.mark === MARK && f[i + 1]?.[0] === depth + 1 && f[i + 1][1] === MARK) {
+        stack.push(frame(mark, true));
+        i++;
+      } else if (mark === EPS) {
+        const replacement = frame(PLAIN);
+        replacement.children = [E0];
+        stack[stack.length - 1] = replacement;
+      } else if (mark === SENTINEL) parent.sentinel = true;
+      else stack.push(frame(mark));
+    }
+    while (stack.length > 1) close();
+    return stack[0].children;
+  }
+
+  const innerRank = (matrix, system) => rank(forest(matrix, system), system);
+  const shift = (matrix, amount = 1) => matrix.map(([depth, ...marks]) => [depth + amount, ...marks]);
+  function bare(col) {
+    let length = col.length;
+    while (length > 1 && !col[length - 1]) length--;
+    return col.slice(0, length);
+  }
+  function normalize(columns, system) {
+    checkSystem(system);
+    return columns.map(col => {
+      if (!Array.isArray(col) || !col.length || col.some(n => !Number.isSafeInteger(n) || n < 0)) {
+        throw Error('各列必须由非负整数构成。');
+      }
+      return bare(col);
+    });
+  }
+  function compareMatrix(left, right) {
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+      const a = left[i], b = right[i], al = Math.max(3, a.length), bl = Math.max(3, b.length);
+      for (let j = 0; j < Math.min(al, bl); j++) {
+        const diff = (a[j] ?? 0) - (b[j] ?? 0);
+        if (diff) return Math.sign(diff);
+      }
+      if (al !== bl) return Math.sign(al - bl);
+    }
+    return Math.sign(left.length - right.length);
+  }
+  function startsWith(matrix, prefix, offset = 0) {
+    if (matrix.length < offset + prefix.length) return false;
+    return prefix.every((col, i) => {
+      const actual = matrix[offset + i];
+      return col.length === actual.length && col.every((x, j) => x === actual[j]);
+    });
+  }
+
+  function splitBlocks(matrix, system) {
+    const prefix = BOUND[system], tails = [];
+    let start = 0;
+    while (startsWith(matrix, prefix, start)) {
+      let end = start + prefix.length;
+      while (end < matrix.length && matrix[end][0]) end++;
+      const tail = shift(matrix.slice(start + prefix.length, end), -1);
+      if (tails.length && compareMatrix(tails.at(-1).tail, tail) < 0) throw Error('尾部指数必须非递增。');
+      let i = 0;
+      while (startsWith(tail, prefix, i)) i += prefix.length;
+      const rest = tail.slice(i);
+      if ((i && rest.length && (rest[0].length !== 1 || rest[0][0] !== 0)) || compareMatrix(rest, prefix) >= 0) {
+        throw Error('移位尾部不在支持的矩阵区间内。');
+      }
+      tails.push({count: i / prefix.length, rest, tail});
+      start = end;
+    }
+    const remainder = matrix.slice(start);
+    if (compareMatrix(remainder, prefix) >= 0) throw Error('末余项不在支持的矩阵区间内。');
+    return [tails, remainder];
+  }
+
+  function ordinal(columns, system) {
+    const matrix = normalize(columns, system);
+    if (compareMatrix(matrix, TOP[system]) >= 0) {
+      if (!standardBelow(matrix, transfiniteBound[system], system)) throw notStandard();
+      return innerRank(matrix, system);
+    }
+    const [tails, remainder] = splitBlocks(matrix, system);
+    const out = tails.map(({count, rest}) => block(Array(count).fill(block(Z)).concat(innerRank(rest, system))));
+    return out.concat(innerRank(remainder, system));
+  }
+
+  const capacity = () => Error('中间展开超过网页的计算容量。');
+  const notStandard = () => Error('这个式子不是低于当前互译上界的标准式。');
+  const MAX_COLUMNS = 1000000;
+
+  // Literal positive bracket, counting the initial unlifted block. A cap is
+  // used only by standardBelow, which needs just the comparison prefix.
+  function expand(matrix, n, system, cap = Infinity) {
+    if (!matrix.length) return [];
+    const last = matrix.at(-1);
+    let cut = last.length - 1;
+    while (cut >= 0 && !last[cut]) cut--;
+    if (cut < 0 || n === 1) return matrix.slice(0, Math.min(matrix.length - 1, cap));
+    const value = (col, row) => matrix[col][row] ?? 0;
+    const ancestors = [];
+    for (let row = 0; row <= cut; row++) {
+      const parents = new Int32Array(matrix.length);
+      for (let col = 0; col < matrix.length; col++) {
+        let p = row === 0 ? col - 1 : ancestors[row - 1][col];
+        while (p >= 0 && value(p, row) >= value(col, row)) p = row === 0 ? parents[p] : ancestors[row - 1][p];
+        parents[col] = p;
+      }
+      ancestors.push(parents);
+    }
+    const root = ancestors[cut][matrix.length - 1];
+    if (root < 0) throw Error('末列找不到坏根；输入不是当前区间的标准式。');
+    const total = Math.min(cap, root + n * (matrix.length - root - 1));
+    if (!Number.isSafeInteger(total) || total > MAX_COLUMNS) throw capacity();
+    const lifted = [];
+    for (let row = 0; row < cut; row++) {
+      const contains = new Uint8Array(matrix.length);
+      contains[root] = 1;
+      for (let col = root + 1; col < matrix.length - 1; col++) {
+        const p = ancestors[row][col];
+        if (p >= root) contains[col] = contains[p];
+      }
+      lifted.push(contains);
+    }
+    const out = matrix.slice(0, Math.min(root, total));
+    for (let b = 0; out.length < total; b++) {
+      const copy = system === 'bms' ? b : Math.min(b, 1);
+      for (let col = root; col < matrix.length - 1 && out.length < total; col++) {
+        const c = matrix[col].slice();
+        for (let row = 0; row < cut; row++) {
+          if (copy && lifted[row][col]) c[row] = value(col, row) + copy * (last[row] - value(root, row));
+        }
+        out.push(bare(c));
+      }
+    }
+    return out;
+  }
+
+  function standardBelow(matrix, boundary, system) {
+    if (compareMatrix(matrix, boundary) >= 0) return false;
+    if (!matrix.length) return true;
+    const size = matrix.length + 1;
+    let current = boundary.slice(0, size);
+    while (compareMatrix(current, matrix) > 0) {
+      // Most capped ladders are already large enough at a low index. Start
+      // from the first upper rung to avoid descending through its siblings.
+      let lo = 0, hi = 1, child = expand(current, 1, system, size);
+      while (hi < size && compareMatrix(child, matrix) < 0) {
+        lo = hi;
+        hi = Math.min(size, hi * 2);
+        child = expand(current, hi, system, size);
+      }
+      if (compareMatrix(child, matrix) < 0) return false;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2), trial = expand(current, mid, system, size);
+        if (compareMatrix(trial, matrix) < 0) lo = mid;
+        else { hi = mid; child = trial; }
+      }
+      current = child;
+    }
+    return compareMatrix(current, matrix) === 0;
+  }
+
+  function step(f, n, system) {
+    const [depth, mark] = f.at(-1);
+    if (!depth) return f.slice(0, -1);
+    let root = f.length - 2, parent = depth - 1;
+    while (root >= 0 && f[root][0] !== parent) root--;
+    if (mark === MARK) {
+      while (root >= 0 && f[root][1] === MARK) {
+        parent--;
+        root--;
+        while (root >= 0 && f[root][0] !== parent) root--;
+      }
+    }
+    if (root < 0) throw Error('找不到展开所需的坏根。');
+    if (n <= 1) return f.slice(0, n === 0 ? root : -1);
+    let repeated = f.slice(root, -1);
+    const lift = depth - f[root][0];
+    if (repeated.length * n > MAX_COLUMNS) throw capacity();
+    if (mark === PLAIN) {
+      const out = f.slice(0, root);
+      for (let i = 0; i < n; i++) for (const x of repeated) out.push(x);
+      return out;
+    }
+    if (system === 'delta') {
+      repeated = mark === EPS || mark === SENTINEL ? [[depth, MARK]] : repeated.map(([d, m]) => [d + lift, m]);
+      const out = f.slice(0, -1);
+      for (let i = 1; i < n; i++) for (const x of repeated) out.push(x);
+      return out;
+    }
+    const out = f.slice(0, root);
+    for (let i = 0; i < n; i++) for (const [d, m] of repeated) out.push([d + i * lift, m]);
+    return out;
+  }
+
+  function firstAtLeast(make, wanted, system) {
+    let lo = -1, hi = 0;
+    while (cmp(rank(make(hi), system), wanted) < 0) { lo = hi; hi = 2 * hi + 1; }
+    while (hi - lo > 1) {
+      const mid = Math.floor((hi + lo) / 2);
+      if (cmp(rank(make(mid), system), wanted) < 0) lo = mid;
+      else hi = mid;
+    }
+    return make(hi);
+  }
+
+  function fromLower(wanted, system) {
+    const boundary = forest(BOUND[system].slice(0, -1), system).concat([[3, PLAIN]]);
+    let f = firstAtLeast(n => step(boundary, n + 1, system), wanted, system);
+    while (cmp(rank(f, system), wanted)) {
+      f = f.at(-1)[0] ? firstAtLeast(n => step(f, n, system), wanted, system) : f.slice(0, -1);
+    }
+    return f.map(([d, mark]) => mark === PLAIN ? [d] : mark === EPS ? [d, 1, 1] : [d, mark === SENTINEL ? 2 : 1]);
+  }
+
+  function translateSmallBlocks(matrix, source) {
+    const [tails, remainder] = splitBlocks(matrix, source);
+    const target = other(source), prefix = BOUND[target], out = [];
+    const residual = r => fromLower(innerRank(r, source), target);
+    for (const {count, rest} of tails) {
+      for (const col of prefix) out.push(col.slice());
+      for (let i = 0; i < count; i++) for (const col of shift(prefix)) out.push(col);
+      for (const col of shift(residual(rest))) out.push(col);
+    }
+    return out.concat(residual(remainder));
+  }
+
+  function addBelowLambda(left, right) {
+    const result = innerRank(left, 'bms');
+    for (const exponent of innerRank(right, 'bms')) add(result, exponent);
+    return fromLower(result, 'bms');
+  }
+
+  function decodeTransfinite(wanted, target) {
+    let current = transfiniteBound[target];
+    for (;;) {
+      let lo = 0, hi = 1;
+      while (cmp(innerRank(expand(current, hi, target), target), wanted) < 0) { lo = hi; hi *= 2; }
+      while (hi - lo > 1) {
+        const mid = Math.floor((hi + lo) / 2);
+        if (cmp(innerRank(expand(current, mid, target), target), wanted) < 0) lo = mid;
+        else hi = mid;
+      }
+      current = expand(current, hi, target);
+      if (cmp(innerRank(current, target), wanted) === 0) return current;
+    }
+  }
+
+  function translate(columns, source) {
+    const matrix = normalize(columns, source);
+    if (compareMatrix(matrix, OUTER[source]) < 0) return translateSmallBlocks(matrix, source);
+    if (!standardBelow(matrix, transfiniteBound[source], source)) throw notStandard();
+    return decodeTransfinite(innerRank(matrix, source), other(source));
+  }
+
+  function formatOrdinal(cnf) {
+    const pending = [cnf], out = [];
+    while (pending.length) {
+      const part = pending.pop();
+      if (typeof part === 'string') out.push(part);
+      else if (atom(part)) {
+        const {family, level, index} = part;
+        if (family.length === 1 && zero(family[0]) && !level.length) {
+          if (finite(index)) out.push(`Γ_${index.length}`);
+          else pending.push(')', index, 'Γ_(');
+        } else if (family.length) {
+          if (finite(family)) pending.push(')', index, '](', level, `V^${family.length}[`);
+          else pending.push(')', index, '](', level, '}[', family, 'V^{');
+        } else if (finite(level)) {
+          if (level.length === 1 && !index.length) out.push('ε₀');
+          else pending.push(')', index, level.length === 1 ? 'ε_(' : level.length === 2 ? 'ζ_(' : `φ_${level.length}(`);
+        } else pending.push(')', index, '](', level, 'φ[');
+      } else if (!part.length) out.push('0');
+      else {
+        const pieces = [];
+        for (let i = 0; i < part.length;) {
+          let j = i + 1;
+          while (j < part.length && cmp(part[i], part[j]) === 0) j++;
+          const count = j - i, suffix = count > 1 ? `·${count}` : '';
+          let exponent = part[i];
+          if (i) pieces.push(' + ');
+          if (matrixBlock(exponent)) {
+            if (exponent.tail.length) pieces.push('Λ·ω^(', exponent.tail, ')' + suffix);
+            else pieces.push('Λ' + suffix);
+          } else if (zero(exponent)) pieces.push(String(count));
+          else {
+            let t = exponent;
+            while (Array.isArray(t) && t.length === 1) t = t[0];
+            if (atom(t)) exponent = t;
+            if (atom(exponent)) pieces.push(exponent, suffix);
+            else if (cmp(exponent, O) === 0) pieces.push('ω' + suffix);
+            else pieces.push('ω^(', exponent, ')' + suffix);
+          }
+          i = j;
+        }
+        for (let i = pieces.length - 1; i >= 0; i--) pending.push(pieces[i]);
+      }
+    }
+    return out.join('');
+  }
+  const formatMatrix = columns => columns.map(c => '(' + c.join(',') + ')').join('') || '∅';
+  return {
+    translate, ordinal, formatMatrix, formatOrdinal, compare: cmp, addPower: add,
+    innerRank, fromLower, transfiniteBound, normalize, compareMatrix, standardBelow,
+    expand, translateSmallBlocks, addBelowLambda, TOP,
+  };
+})();
+
+/* Matrix-coordinate interval port of bms_delta_native_layers.py. */
+const NativeBMSDelta = (() => {
+  const api = BMSDelta;
+  const cmp = api.compareMatrix;
+  const PB = [[0],[1,1],[2,1],[3,1],[3]], PD = [[0],[1,1,1],[1,1],[2,2],[2,1],[3,1],[3]];
+  const MARK = [[1,1]], LEAF = [[2]], ROOT = [[0]];
+  const shift = (a,k=1) => a.map(([d,...rest])=>[d+k,...rest]);
+  const repeated = (m,n) => {
+    if (m.length*n > 1000000) throw Error('中间矩阵超过网页的计算容量。');
+    return Array.from({length:n},()=>m).flat();
+  };
+  const matches = (a, offset, b) => a.length >= offset+b.length && cmp(a.slice(offset,offset+b.length),b)===0;
+  function boxes(matrix, base) {
+    if (matrix.length && cmp(matrix.slice(0,1),ROOT)!==0) throw Error('矩阵必须从零列开始。');
+    let offset=0;
+    const tails=[];
+    while(offset<matrix.length) {
+      let end=offset+1;
+      while(end<matrix.length && matrix[end][0]!==0)end++;
+      const block=matrix.slice(offset,end);
+      if(cmp(block,base)<0)break;
+      if(!matches(block,0,base))throw Error('根块没有已证明的底块前缀。');
+      const tail=shift(block.slice(base.length),-1);
+      if(tail.length&&cmp(tail.slice(0,1),ROOT)!==0)throw Error('底块后的移位尾部没有零根。');
+      if(tails.length&&cmp(tails.at(-1),tail)<0)throw Error('根块尾部不是非递增的。');
+      tails.push(tail);offset=end;
+    }
+    const rest=matrix.slice(offset);
+    if(cmp(rest,base)>=0)throw Error('末余项超出底块区间。');
+    return [tails,rest];
+  }
+  class Layer {
+    constructor(b,d,toLower,addLower) {Object.assign(this,{b,d,toLower,addLower,beta:[[]]});}
+    box(exp){return this.b.concat(shift(exp));}
+    threshold(n){while(this.beta.length<=n)this.beta.push(this.box(this.beta.at(-1).concat(ROOT)));return this.beta[n];}
+    add(x,y){
+      const [a,ar]=boxes(x,this.b),[b,br]=boxes(y,this.b);
+      if(b.length){while(a.length&&cmp(a.at(-1),b[0])<0)a.pop();return a.concat(b).flatMap(e=>this.box(e)).concat(br);}
+      return a.flatMap(e=>this.box(e)).concat(this.addLower(ar,br));
+    }
+    toBms(matrix){
+      if(cmp(matrix,this.d)<0)return this.toLower(matrix);
+      let n=0,base=this.d;
+      while(cmp(matrix,base.concat(MARK))>=0){n++;base=base.concat(MARK);}
+      const [tails,rest]=boxes(matrix,base), beta=this.threshold(n);
+      const blocks=tails.flatMap(tail=>{
+        let j=0;
+        while(matches(tail,j,base))j+=base.length;
+        const small=tail.slice(j);
+        if(cmp(small,base)>=0)throw Error('Δ 移位尾部超出相应底块的重复区间。');
+        const suffix=repeated(this.box(beta),j/base.length).concat(this.toBms(small));
+        return this.box(this.add(beta,suffix));
+      });
+      return blocks.concat(this.toBms(rest));
+    }
+    fromBms(matrix,lower){
+      if(cmp(matrix,this.b)<0)return lower(matrix);
+      const [pairs,rest]=boxes(matrix,this.b);
+      const blocks=pairs.flatMap(exponent=>{
+        let n=0;
+        while(cmp(exponent,this.threshold(n+1))>=0)n++;
+        const beta=this.threshold(n), whole=(m,i,q)=>matches(m,i,q)&&(i+q.length===m.length||m[i+q.length][0]===0);
+        const xi=n&&whole(exponent,0,beta)?exponent.slice(beta.length):exponent;
+        const principal=this.box(beta), base=this.d.concat(repeated(MARK,n));
+        let k=0;
+        while(whole(xi,k,principal))k+=principal.length;
+        const x=repeated(base,k/principal.length).concat(this.fromBms(xi.slice(k),lower));
+        return base.concat(shift(x));
+      });
+      return blocks.concat(lower(rest));
+    }
+  }
+  const macro=d=>[MARK.concat(repeated(LEAF,d)),MARK.concat(repeated(LEAF,d+1))];
+  function nativeTranslate(matrix,system){
+    const p=system==='bms'?PB:PD;
+    if(cmp(matrix,p)<0)return api.translateSmallBlocks(matrix,system);
+    const cache=new Map();
+    function interval(state,degree,wanted,mode){
+      let [b,d,toBms,fromBms,add]=state;
+      if(!degree){
+        const key=JSON.stringify([b,d]);
+        if(!cache.has(key))cache.set(key,new Layer(b,d,toBms,add));
+        const layer=cache.get(key);
+        return [x=>layer.toBms(x),x=>layer.fromBms(x,fromBms),(x,y)=>layer.add(x,y)];
+      }
+      const [mb,md]=macro(degree-1);
+      let start=state;
+      while(cmp(wanted,mode==='bms'?b.concat(mb):d.concat(md))>=0){
+        const original=start;
+        const lower=(x,m,i,y)=>{
+          const w=y===undefined||cmp(x,y)>=0?x:y;
+          return interval(original,degree-1,w,m)[i](x,y);
+        };
+        const [ob,od,ot,of,oa]=original;
+        const nt=x=>cmp(x,od)<0?ot(x):lower(x,'delta',0);
+        const nf=x=>cmp(x,ob)<0?of(x):lower(x,'bms',1);
+        const na=(x,y)=>cmp(x,ob)<0&&cmp(y,ob)<0?oa(x,y):lower(x,'bms',2,y);
+        b=b.concat(mb);d=d.concat(md);start=[b,d,nt,nf,na];
+      }
+      return interval(start,degree-1,wanted,mode);
+    }
+    let degree=0;
+    for(;;degree++){
+      const [mb,md]=macro(degree);
+      if(cmp(matrix,system==='bms'?PB.concat(mb):PD.concat(md))<0)break;
+    }
+    const state=[PB,PD,x=>api.translateSmallBlocks(x,'delta'),x=>api.translateSmallBlocks(x,'bms'),api.addBelowLambda];
+    return interval(state,degree,matrix,system)[system==='bms'?1:0](matrix);
+  }
+  function translate(columns,source){
+    const m=api.normalize(columns,source);
+    return cmp(m,api.TOP[source])<0?nativeTranslate(m,source):api.translate(m,source);
+  }
+  function display(columns,source,converted){
+    try {return api.formatOrdinal(api.ordinal(columns,source));}
+    catch {return 'BM4 坐标：'+api.formatMatrix(source==='bms'?columns:converted);}
+  }
+  return {...api,translate,display};
+})();
+
+  </script>
+  <script>
+    (() => {
+      'use strict';
+      const byId = id => document.getElementById(id);
+      const form = byId('convert-form');
+      const input = byId('matrix');
+      const submit = byId('convert');
+      const cancel = byId('cancel');
+      const outputMatrix = byId('output-matrix');
+      const outputOrdinal = byId('output-ordinal');
+      const copyMatrix = byId('copy-matrix');
+      const copyOrdinal = byId('copy-ordinal');
+      const reverse = byId('reverse');
+      const errorBox = byId('error');
+      const status = byId('status');
+      const engine = byId('bms-engine').textContent;
+      const systemName = {bms: 'BMS', delta: '+1ΔBMS'};
+      const opposite = source => source === 'bms' ? 'delta' : 'bms';
+      const sourceValue = () => form.elements.namedItem('source').value;
+      const resultButtons = [copyMatrix, copyOrdinal, reverse];
+      let job = null;
+      let result = null;
+
+      function parseMatrix(text, source) {
+        let term = text.normalize('NFKC').trim();
+        const prefix = /^(\+1ΔBMS|ΔBMS|Δ|BMS)(?=\s|:|\(|∅|\[|$)\s*:?\s*/iu.exec(term);
+        if (prefix) {
+          const expected = prefix[1].toUpperCase() === 'BMS' ? 'bms' : 'delta';
+          if (source !== expected) throw new Error(`输入的记号是 ${systemName[expected]}，请切换转换方向。`);
+          term = term.slice(prefix[0].length);
+        }
+        if (!term) throw new Error('请输入矩阵。空矩阵请写 ∅ 或 []。');
+        if (term === '∅' || /^\[\s*\]$/u.test(term)) return [];
+        if (term.startsWith('(')) {
+          const column = /\(\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\)\s*/y;
+          const columns = [];
+          let offset = 0;
+          while (offset < term.length) {
+            const match = column.exec(term);
+            if (!match) throw new Error(`第 ${columns.length + 1} 列格式不正确：请用括号包住一列，列内用逗号分隔非负整数。`);
+            const entries = match[1].split(',').map(Number);
+            if (!entries.every(Number.isSafeInteger)) throw new Error(`第 ${columns.length + 1} 列有超出浏览器精确整数范围的值。`);
+            columns.push(entries);
+            offset = column.lastIndex;
+          }
+          return columns;
+        }
+        if (!/^[0-9]+(?:\s+[0-9]+)*$/u.test(term)) {
+          throw new Error('简写只接受数字与列间空白。括号式示例：(0)(1,1)(1)。');
+        }
+        return term.split(/\s+/u).map(col => Array.from(col, Number));
+      }
+
+      const bridge = `
+        ;self.onmessage = ({data: {matrix, source}}) => {
+          try {
+            const api = typeof NativeBMSDelta !== 'undefined' ? NativeBMSDelta : self.NativeBMSDelta;
+            if (!api) throw new Error('BMS_ENGINE_UNAVAILABLE');
+            const converted = api.translate(matrix, source);
+            const target = String(api.formatMatrix(converted));
+            const ordinal = String(api.display(matrix, source, converted));
+            self.postMessage({ok: true, target, ordinal});
+          } catch (error) {
+            self.postMessage({ok: false, message: String(error && error.message || error)});
+          }
+        };
+      `;
+
+      function describeEngineError(message) {
+        if (message === 'BMS_ENGINE_UNAVAILABLE') return '转换引擎未嵌入页面。';
+        if (/cutoff|not strictly below|已证明的互译区间|上界/i.test(message)) return '该项不在所选方向的区间内。请输入严格低于上方所列边界的标准式。';
+        if (/^第\s*\d+\s*列/.test(message)) return message;
+        if (/call stack|out of memory/i.test(message)) return '该项超出了浏览器的计算资源限制。';
+        const column = /^column\s+(\d+):\s*(.*)$/i.exec(message);
+        if (column) {
+          const reasons = {
+            'expected nonnegative integers': '只能包含非负整数。',
+            'outside the supported forest grammar': '不符合当前片段的列结构。',
+            'a root cannot carry a mark': '根列不能带标记。',
+            'epsilon-zero mark must be a first child and a leaf': 'ε₀ 标记必须位于第一个子节点，且该节点不能有子节点。',
+            'invalid middle-2 leaf': '第二行为 2 的叶节点位置不符合规则。',
+            'invalid inner marked subtree': '内部带标记的子树不符合规则。',
+            'expected marked prefix then plain tail': '带标记的子节点必须排在普通子节点之前。',
+            'invalid parent for mark': '标记的父节点不符合规则。',
+          };
+          return `第 ${column[1]} 列：${reasons[column[2]] || column[2]}`;
+        }
+        return message ? `无法转换：${message}` : '无法转换，请检查输入。';
+      }
+
+      function writeStatus(text, waiting = false) {
+        status.classList.toggle('waiting', waiting);
+        status.textContent = text;
+      }
+      function writeError(text, invalid = false) {
+        errorBox.hidden = !text;
+        errorBox.textContent = text;
+        if (invalid) {
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', 'syntax-hint error');
+        } else {
+          input.removeAttribute('aria-invalid');
+          input.setAttribute('aria-describedby', 'syntax-hint');
+        }
+      }
+      function clearResult() {
+        result = null;
+        outputMatrix.textContent = '转换后的矩阵显示在这里。';
+        outputOrdinal.textContent = '转换后显示两边所表示的同一个序数。';
+        outputMatrix.dataset.empty = '';
+        outputOrdinal.dataset.empty = '';
+        resultButtons.forEach(button => { button.disabled = true; });
+      }
+      function updateTarget() {
+        byId('target').textContent = systemName[opposite(sourceValue())];
+      }
+      function setBusy(busy) {
+        submit.disabled = busy;
+        submit.textContent = busy ? '正在转换…' : '开始转换';
+        cancel.hidden = !busy;
+        byId('result-values').setAttribute('aria-busy', String(busy));
+      }
+      function stopJob() {
+        if (!job) return;
+        const {worker, url, timer} = job;
+        job = null;
+        clearTimeout(timer);
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        setBusy(false);
+      }
+      function resetForInput() {
+        stopJob();
+        clearResult();
+        writeError('');
+        writeStatus('');
+        updateTarget();
+      }
+      function showResult(data) {
+        result = data;
+        outputMatrix.textContent = data.target;
+        outputOrdinal.textContent = data.ordinal;
+        delete outputMatrix.dataset.empty;
+        delete outputOrdinal.dataset.empty;
+        resultButtons.forEach(button => { button.disabled = false; });
+        writeStatus('转换完成。');
+      }
+
+      function convert() {
+        stopJob();
+        clearResult();
+        writeError('');
+        writeStatus('');
+        updateTarget();
+        const source = sourceValue();
+        let matrix;
+        try { matrix = parseMatrix(input.value, source); }
+        catch (error) { writeError(error.message, true); input.focus(); return; }
+        if (!('Worker' in window) || !('Blob' in window) || !window.URL?.createObjectURL) {
+          writeError('当前浏览器不支持后台计算。请尝试使用新版浏览器离线打开此文件。');
+          return;
+        }
+        let url, worker;
+        try {
+          url = URL.createObjectURL(new Blob([engine, '\n', bridge], {type: 'text/javascript'}));
+          worker = new Worker(url);
+          job = {worker, url, timer: 0};
+          worker.onmessage = ({data}) => {
+            if (job?.worker !== worker) return;
+            stopJob();
+            if (data.ok) showResult(data);
+            else {
+              writeStatus('');
+              writeError(describeEngineError(data.message), /^column\s|^第\s*\d+\s*列|cutoff|not strictly below|已证明的互译区间/i.test(data.message));
+            }
+          };
+          worker.onerror = event => {
+            if (job?.worker !== worker) return;
+            event.preventDefault();
+            stopJob();
+            writeStatus('');
+            writeError('无法运行后台计算。请检查页面是否完整，或换一个浏览器重试。');
+          };
+          worker.onmessageerror = () => {
+            if (job?.worker !== worker) return;
+            stopJob();
+            writeStatus('');
+            writeError('无法读取后台计算的结果，请重试。');
+          };
+          setBusy(true);
+          writeStatus('正在后台计算…', true);
+          job.timer = setTimeout(() => {
+            if (job?.worker === worker) writeStatus('仍在计算；较大的项可能需要更久。可以随时取消。', true);
+          }, 1800);
+          worker.postMessage({matrix, source});
+        } catch {
+          if (job) stopJob();
+          else if (url) URL.revokeObjectURL(url);
+          writeStatus('');
+          writeError('无法启动后台计算。请确认浏览器允许此页面启动 Web Worker。');
+        }
+      }
+
+      async function copyText(field, label) {
+        const saved = result;
+        if (!saved) return;
+        const text = saved[field];
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const fallback = document.createElement('textarea');
+          const active = document.activeElement;
+          fallback.className = 'sr-only';
+          fallback.readOnly = true;
+          fallback.value = text;
+          document.body.append(fallback);
+          fallback.select();
+          fallback.setSelectionRange(0, text.length);
+          let copied = false;
+          try { copied = document.execCommand('copy'); } catch { /* Browser may deny clipboard access. */ }
+          fallback.remove();
+          active?.focus();
+          if (!copied) {
+            if (saved !== result) return;
+            const selection = window.getSelection();
+            if (selection) {
+              const range = document.createRange();
+              range.selectNodeContents(field === 'target' ? outputMatrix : outputOrdinal);
+              selection.removeAllRanges();
+              selection.addRange(range);
+              writeStatus(`无法自动复制。已选中${label}，请手动复制。`);
+            } else writeStatus(`无法自动复制，请手动选中${label}并复制。`);
+            return;
+          }
+        }
+        if (saved === result) writeStatus(`已复制${label}。`);
+      }
+
+      form.addEventListener('submit', event => { event.preventDefault(); convert(); });
+      form.addEventListener('change', event => {
+        if (event.target.name === 'source') resetForInput();
+      });
+      input.addEventListener('input', resetForInput);
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          if (!job) form.requestSubmit();
+        }
+      });
+      cancel.addEventListener('click', () => { stopJob(); writeStatus('已取消计算。'); submit.focus(); });
+      form.querySelectorAll('[data-term]').forEach(button => button.addEventListener('click', () => {
+        form.elements.namedItem('source').value = button.dataset.source;
+        input.value = button.dataset.term;
+        form.requestSubmit();
+      }));
+      copyMatrix.addEventListener('click', () => copyText('target', '矩阵'));
+      copyOrdinal.addEventListener('click', () => copyText('ordinal', '序数'));
+      reverse.addEventListener('click', () => {
+        if (!result) return;
+        input.value = result.target;
+        form.elements.namedItem('source').value = opposite(sourceValue());
+        submit.focus();
+        form.requestSubmit();
+      });
+      updateTarget();
+    })();
+  </script>
+</body>
+</html>
